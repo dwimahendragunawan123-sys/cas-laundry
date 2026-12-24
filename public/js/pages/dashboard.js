@@ -1,6 +1,14 @@
 import { db, ref, push, query, orderByChild, limitToLast, startAt, equalTo, serverTimestamp, listen } from "../firebase.js";
 import { subscribeScale, getScaleState } from "../scale.js";
-import { esc, num, rupiah, fmtGram, fmtDateTime, fmtDate, fmtTime, fmtAge, snapToList, startOfDay, toast, OFFLINE_MS } from "../utils.js";
+import { esc, num, rupiah, fmtGram, fmtDateTime, fmtDate, fmtTime, fmtAge, snapToList, startOfDay, toast, OFFLINE_MS, getDeviceLocation } from "../utils.js";
+
+function mapsUrl(lat, lng) {
+  return `https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}`;
+}
+
+function hasValidDeviceGps(d) {
+  return !!(d && d.gps_valid && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lng)));
+}
 
 export default function render(el, { user }) {
   el.innerHTML = `
@@ -21,9 +29,16 @@ export default function render(el, { user }) {
         <div class="stat-sub" id="d-tgl"></div>
       </article>
       <article class="card stat span-all">
-        <div class="stat-label">Lokasi GPS Perangkat</div>
+        <div class="gps-head">
+          <div class="stat-label">Lokasi GPS Perangkat</div>
+          <div class="loc-row">
+            <button class="btn sm" id="d-loc-btn" type="button">Gunakan Lokasi Perangkat Ini</button>
+            <button class="btn sm ghost" id="d-loc-switch" type="button" hidden></button>
+          </div>
+        </div>
         <div class="stat-value" id="d-gps">–</div>
         <div class="stat-sub" id="d-coord"></div>
+        <div id="d-gps-error"></div>
       </article>
     </section>
 
@@ -63,6 +78,94 @@ export default function render(el, { user }) {
 
   const $ = (s) => el.querySelector(s);
   const unsubs = [];
+  let browserLoc = null; // fallback lokasi dari browser { lat, lng, akurasi, waktu }
+  let preferBrowser = false;
+  let lastDeviceGpsValid = false;
+  let locating = false;
+
+  const locBtn = $("#d-loc-btn");
+  const locSwitch = $("#d-loc-switch");
+  const gpsError = $("#d-gps-error");
+
+  function renderGpsCard(d) {
+    const deviceOk = hasValidDeviceGps(d);
+    const useBrowser = !!browserLoc && (!deviceOk || preferBrowser);
+
+    if (!locating) {
+      locBtn.textContent = browserLoc ? "Perbarui Lokasi" : "Gunakan Lokasi Perangkat Ini";
+      locBtn.disabled = false;
+    }
+
+    if (deviceOk && browserLoc) {
+      locSwitch.hidden = false;
+      locSwitch.textContent = useBrowser ? "Gunakan GPS Alat" : "Lihat Lokasi Browser";
+    } else {
+      locSwitch.hidden = true;
+    }
+
+    if (useBrowser) {
+      const lat = Number(browserLoc.lat);
+      const lng = Number(browserLoc.lng);
+      const akurasi = Number.isFinite(browserLoc.akurasi) ? Math.max(0, Math.round(browserLoc.akurasi)) : 0;
+      const coord = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      const warn =
+        akurasi > 100
+          ? `<div class="alert warning" role="alert">Akurasi rendah (±${esc(akurasi)} m) — lokasi dari Wi-Fi/IP perangkat. Untuk hasil lebih akurat, gunakan HP di area terbuka.</div>`
+          : "";
+      $("#d-gps").innerHTML = '<span class="badge primary">Lokasi perangkat (browser)</span>';
+      $("#d-coord").innerHTML = `
+        <div class="loc-meta">
+          <span>${esc(coord)}</span>
+          <span class="badge ${akurasi > 100 ? "warning" : "success"}">±${esc(akurasi)} m</span>
+          <a class="loc-link" href="${esc(mapsUrl(lat, lng))}" target="_blank" rel="noopener">Lihat di Google Maps</a>
+        </div>
+        ${warn}`;
+    } else if (deviceOk) {
+      const lat = Number(d.lat);
+      const lng = Number(d.lng);
+      const coord = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      $("#d-gps").innerHTML = '<span class="badge success">GPS valid</span>';
+      $("#d-coord").innerHTML = `${esc(coord)} · <a class="loc-link" href="${esc(mapsUrl(lat, lng))}" target="_blank" rel="noopener">Lihat di Google Maps</a>`;
+    } else if (!d) {
+      $("#d-gps").textContent = "–";
+      $("#d-coord").textContent = "Belum ada data dari perangkat timbangan. Anda dapat menggunakan lokasi perangkat ini.";
+    } else {
+      $("#d-gps").innerHTML = '<span class="badge warning">Belum fix</span>';
+      $("#d-coord").textContent = "Modul GPS belum mendapat sinyal satelit.";
+    }
+  }
+
+  locBtn.addEventListener("click", async () => {
+    gpsError.innerHTML = "";
+    locating = true;
+    locBtn.disabled = true;
+    locBtn.textContent = "Mencari lokasi...";
+    try {
+      const lok = await getDeviceLocation();
+      if (!el.isConnected) return;
+      browserLoc = lok;
+      preferBrowser = !hasValidDeviceGps(getScaleState().data);
+      if (lok.akurasi > 100) {
+        toast(`Lokasi perangkat diambil dengan akurasi rendah (±${lok.akurasi} m).`, "warning");
+      } else {
+        toast(`Lokasi perangkat berhasil diambil (±${lok.akurasi} m).`, "success");
+      }
+    } catch (err) {
+      if (!el.isConnected) return;
+      gpsError.innerHTML = `<div class="alert danger" role="alert">${esc(err?.message || "Gagal mengambil lokasi perangkat.")}</div>`;
+    } finally {
+      locating = false;
+      if (el.isConnected) {
+        locBtn.disabled = false;
+        renderGpsCard(getScaleState().data);
+      }
+    }
+  });
+
+  locSwitch.addEventListener("click", () => {
+    preferBrowser = !preferBrowser;
+    renderGpsCard(getScaleState().data);
+  });
 
   // ---- Realtime timbangan ----
   unsubs.push(
@@ -98,17 +201,13 @@ export default function render(el, { user }) {
       $("#d-jam").textContent = d?.waktu ? fmtTime(d.waktu) : "–";
       $("#d-tgl").textContent = d?.waktu ? fmtDate(d.waktu, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
 
-      if (!d) {
-        $("#d-gps").textContent = "–";
-        $("#d-coord").textContent = "";
-      } else if (d.gps_valid && Number.isFinite(d.lat) && Number.isFinite(d.lng)) {
-        $("#d-gps").innerHTML = '<span class="badge success">GPS valid</span>';
-        const c = `${Number(d.lat).toFixed(6)}, ${Number(d.lng).toFixed(6)}`;
-        $("#d-coord").innerHTML = `${c} · <a href="https://www.google.com/maps?q=${d.lat},${d.lng}" target="_blank" rel="noopener">Buka peta</a>`;
-      } else {
-        $("#d-gps").innerHTML = '<span class="badge warning">Belum fix</span>';
-        $("#d-coord").textContent = "Modul GPS belum mendapat sinyal satelit.";
+      const deviceOk = hasValidDeviceGps(d);
+      // Jika GPS alat baru menjadi valid, prioritaskan kembali sinyal dari alat fisik.
+      if (!lastDeviceGpsValid && deviceOk) {
+        preferBrowser = false;
       }
+      lastDeviceGpsValid = deviceOk;
+      renderGpsCard(d);
     })
   );
 
@@ -116,17 +215,20 @@ export default function render(el, { user }) {
     const s = getScaleState();
     if (!s.online || !(s.berat > 0)) return toast("Perangkat offline atau berat 0.", "warning");
     const d = s.data;
+    const deviceOk = hasValidDeviceGps(d);
+    const useFallback = !deviceOk && !!browserLoc;
     e.currentTarget.disabled = true;
     try {
       await push(ref(db, "penimbangan"), {
         beratGram: s.berat,
-        gps_valid: !!d.gps_valid,
-        lat: Number.isFinite(d.lat) ? d.lat : null,
-        lng: Number.isFinite(d.lng) ? d.lng : null,
+        gps_valid: deviceOk || useFallback,
+        lat: deviceOk ? Number(d.lat) : useFallback ? Number(browserLoc.lat) : null,
+        lng: deviceOk ? Number(d.lng) : useFallback ? Number(browserLoc.lng) : null,
+        sumberGps: deviceOk ? "alat" : useFallback ? "browser" : null,
         waktuAlat: Number(d.waktu) || null,
         dicatatPada: serverTimestamp(),
         sumber: "dashboard",
-        keterangan: "Dicatat dari dashboard",
+        keterangan: useFallback ? "Dicatat dari dashboard (lokasi browser)" : "Dicatat dari dashboard",
         dicatatOleh: user.email || "",
       });
       toast(`Pembacaan ${fmtGram(s.berat)} dicatat.`, "success");
@@ -141,16 +243,20 @@ export default function render(el, { user }) {
       const rows = snapToList(snap).reverse();
       $("#d-rows").innerHTML = rows.length
         ? rows
-            .map(
-              (p) => `<tr>
+            .map((p) => {
+              const gpsCell =
+                p.gps_valid && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng))
+                  ? `${esc(`${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}`)}${p.sumberGps === "browser" ? ' <span class="muted">(browser)</span>' : ""}`
+                  : '<span class="muted">tidak valid</span>';
+              return `<tr>
                 <td class="nowrap">${fmtDateTime(p.dicatatPada)}</td>
                 <td class="num"><b>${fmtGram(p.beratGram)}</b></td>
                 <td class="nowrap">${p.waktuAlat ? fmtDateTime(p.waktuAlat) : "–"}</td>
-                <td class="nowrap">${p.gps_valid ? `${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}` : '<span class="muted">tidak valid</span>'}</td>
+                <td class="nowrap">${gpsCell}</td>
                 <td><span class="badge ${p.sumber === "transaksi" ? "primary" : "neutral"}">${p.sumber === "transaksi" ? "Transaksi" : "Dashboard"}</span></td>
                 <td>${esc(p.keterangan || "")}</td>
-              </tr>`
-            )
+              </tr>`;
+            })
             .join("")
         : '<tr><td colspan="6" class="empty">Belum ada data penimbangan yang dicatat.</td></tr>';
     })

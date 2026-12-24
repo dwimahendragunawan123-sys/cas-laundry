@@ -226,13 +226,15 @@ textarea { resize: vertical; min-height: 68px; }
 .alert.info { background: var(--primary-50); color: #1e40af; border: 1px solid #bfdbfe; }
 
 .loc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.gps-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.45rem 0.75rem; }
 .loc-box {
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: 10px; padding: 0.65rem 0.85rem; margin-top: 0.4rem;
   font-size: 0.84rem; display: flex; flex-direction: column; gap: 0.3rem;
 }
 .loc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.65rem; font-variant-numeric: tabular-nums; }
-.loc-box .alert, #j-loc-error .alert { margin: 0.2rem 0 0; padding: 0.5rem 0.7rem; font-size: 0.82rem; }
+.loc-box .alert, #j-loc-error .alert, #d-gps-error .alert { margin: 0.35rem 0 0; padding: 0.5rem 0.7rem; font-size: 0.82rem; }
+.stat-sub .alert { margin: 0.45rem 0 0; padding: 0.5rem 0.7rem; font-size: 0.82rem; }
 .loc-link { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600; }
 
 /* ---------- Tables ---------- */
