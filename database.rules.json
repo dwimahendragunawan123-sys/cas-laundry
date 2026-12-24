@@ -1,0 +1,71 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "timbangan": {
+      "terkini": {
+        ".read": "auth != null",
+        ".write": true,
+        ".validate": "newData.hasChildren(['berat', 'waktu'])",
+        "berat": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50000" },
+        "waktu": { ".validate": "newData.isNumber()" },
+        "gps_valid": { ".validate": "newData.isBoolean()" },
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "members": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["nama"],
+      "$id": {
+        ".validate": "newData.hasChildren(['nama']) && newData.child('nama').isString() && newData.child('nama').val().length > 0"
+      }
+    },
+
+    "transaksi": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["createdAt", "status", "memberId"],
+      "$id": {
+        ".validate": "newData.hasChildren(['kode', 'namaPelanggan', 'layanan', 'beratKg', 'total', 'status'])",
+        "layanan": { ".validate": "newData.val() === 'cuci' || newData.val() === 'cuci_kering' || newData.val() === 'setrika'" },
+        "status": { ".validate": "newData.val() === 'baru' || newData.val() === 'diproses' || newData.val() === 'selesai'" },
+        "beratKg": { ".validate": "newData.isNumber() && newData.val() > 0" },
+        "total": { ".validate": "newData.isNumber() && newData.val() >= 0" }
+      }
+    },
+
+    "jemput": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["jadwal", "status"],
+      "$id": {
+        ".validate": "newData.hasChildren(['nama', 'alamat', 'jadwal', 'petugas', 'status'])",
+        "status": { ".validate": "newData.val() === 'dijemput' || newData.val() === 'diantar' || newData.val() === 'selesai'" },
+        "jadwal": { ".validate": "newData.isNumber()" },
+        "lokasi": {
+          ".validate": "newData.hasChildren(['lat', 'lng', 'akurasi', 'waktu'])",
+          "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+          "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+          "akurasi": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "waktu": { ".validate": "newData.isNumber()" }
+        }
+      }
+    },
+
+    "penimbangan": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["dicatatPada"]
+    },
+
+    "pengaturan": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    }
+  }
+}

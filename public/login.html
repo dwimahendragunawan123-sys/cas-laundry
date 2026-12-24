@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Masuk — CAS Laundry</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 22h14l-2-9H11z' fill='white'/%3E%3Ccircle cx='16' cy='10' r='2.5' fill='white'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="login-page">
+  <main class="login-card card">
+    <div class="brand brand-light">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h14l-2-10H7z"/><circle cx="12" cy="6" r="2"/><path d="M12 8v2"/></svg>
+      </div>
+      <div><b>CAS Laundry</b><small>Aplikasi Laundry & Timbangan Digital</small></div>
+    </div>
+
+    <h1>Masuk</h1>
+    <p class="muted">Khusus admin dan petugas CAS Laundry.</p>
+
+    <div class="alert warning" id="config-warning" hidden>
+      Konfigurasi Firebase belum diisi. Buka <code>public/js/firebaseConfig.js</code> dan isi nilai dari Firebase Console.
+    </div>
+
+    <form id="login-form">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required placeholder="admin@caslaundry.id" />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="input-group">
+          <input id="password" name="password" type="password" autocomplete="current-password" required minlength="6" />
+          <button type="button" class="btn" id="toggle-pass" aria-label="Tampilkan password">Lihat</button>
+        </div>
+      </div>
+      <div class="alert danger" id="login-error" hidden></div>
+      <button class="btn primary block" type="submit" id="btn-login">Masuk</button>
+    </form>
+    <button class="link-btn" type="button" id="btn-forgot">Lupa password?</button>
+  </main>
+
+  <div id="toasts" aria-live="polite"></div>
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>

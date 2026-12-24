@@ -1,0 +1,10 @@
+Laporan/
+3D Desain/
+Jurnal/
+node_modules/
+.env
+*.pdf
+*.docx
+*.stl
+*.3mf
+.DS_Store
